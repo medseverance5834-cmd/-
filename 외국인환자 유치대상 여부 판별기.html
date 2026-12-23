@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>외국인환자 유치대상 여부 판별기</title>
+<style>
+  :root {
+    --navy: #1B3A6B;
+    --navy-dark: #0F172A;
+    --blue: #2563EB;
+    --blue-bg: #EFF6FF;
+    --teal: #0D9488;
+    --teal-dark: #0F766E;
+    --teal-bg: #F0FDFA;
+    --red: #DC2626;
+    --red-dark: #991B1B;
+    --red-bg: #FEF2F2;
+    --bg: #EEF2F7;
+    --white: #FFFFFF;
+    --border: #CBD5E1;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: #1E293B;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    min-height: 100vh;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 720px;
+    background: var(--white);
+    border-radius: 22px;
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top Bar */
+  .topbar {
+    background: var(--navy);
+    color: #FFFFFF;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .topbar-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+  }
+  .topbar-sub {
+    font-size: 12.5px;
+    color: #BFDBFE;
+    margin-top: 2px;
+  }
+  .top-reset {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+  }
+  .top-reset:hover { background: rgba(255, 255, 255, 0.28); }
+
+  /* Progress dots */
+  .progress-bar {
+    height: 5px;
+    background: #E2E8F0;
+    width: 100%;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--blue);
+    transition: width 0.25s ease, background 0.25s ease;
+    width: 20%;
+  }
+  .progress-fill.done-o { background: var(--teal); width: 100%; }
+  .progress-fill.done-x { background: var(--red); width: 100%; }
+
+  /* Main Stage */
+  .stage {
+    padding: 28px 28px 24px;
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* History Chips (live trail during questioning) */
+  .trail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+    min-height: 26px;
+    align-items: center;
+  }
+  .trail-chip {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--navy);
+    background: var(--blue-bg);
+    border: 1px solid #BFDBFE;
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+  .trail-arrow {
+    color: #94A3B8;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  /* Question Panel */
+  .step-badge {
+    display: inline-block;
+    background: var(--blue-bg);
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 99px;
+    margin-bottom: 12px;
+  }
+  .question {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--navy-dark);
+    line-height: 1.3;
+    letter-spacing: -0.4px;
+    margin-bottom: 8px;
+  }
+  .hint {
+    font-size: 14.5px;
+    color: #475569;
+    margin-bottom: 22px;
+    line-height: 1.45;
+  }
+  .hint strong { color: #B91C1C; }
+
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+  }
+  .choice {
+    border: 2.5px solid #CBD5E1;
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 20px 18px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.14s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .choice:hover {
+    border-color: var(--blue);
+    background: var(--blue-bg);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.14);
+  }
+  .choice:active { transform: translateY(0); }
+
+  .choice .ox {
+    font-size: 30px;
+    font-weight: 900;
+    line-height: 1;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+  .ox.green { background: #CCFBF1; color: var(--teal-dark); }
+  .ox.red   { background: #FEE2E2; color: var(--red-dark); }
+  .ox.blue  { background: #DBEAFE; color: #1D4ED8; }
+
+  .choice .label {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .choice .sub {
+    font-size: 13px;
+    color: #475569;
+    font-weight: 500;
+  }
+  .choice.choice-secondary {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    padding: 13px 18px;
+    gap: 12px;
+    border-style: dashed;
+    border-width: 2px;
+    background: #F8FAFC;
+  }
+  .choice.choice-secondary .ox {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+    margin-bottom: 0;
+  }
+  .choice.choice-secondary .label {
+    font-size: 15.5px;
+  }
+  .choice.choice-secondary .sub {
+    font-size: 12.5px;
+  }
+
+  /* Result Screen */
+  .result-hero {
+    border-radius: 18px;
+    padding: 24px 22px;
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .result-hero.is-o {
+    background: var(--teal-bg);
+    border: 2.5px solid var(--teal);
+  }
+  .result-hero.is-x {
+    background: var(--red-bg);
+    border: 2.5px solid var(--red);
+  }
+  .res-circle {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-size: 40px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+    line-height: 1;
+  }
+  .result-hero.is-o .res-circle { background: var(--teal); }
+  .result-hero.is-x .res-circle { background: var(--red); }
+
+  .res-headline {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.4px;
+    margin-bottom: 6px;
+  }
+  .result-hero.is-o .res-headline { color: var(--teal-dark); }
+  .result-hero.is-x .res-headline { color: var(--red-dark); }
+
+  .res-reason {
+    font-size: 15px;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  /* Summary List of Selected Answers */
+  .summary-box {
+    background: #F8FAFC;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .summary-head {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 10px;
+  }
+  .summary-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .summary-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 14.5px;
+    padding: 7px 11px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 9px;
+  }
+  .s-key { color: #475569; font-weight: 600; }
+  .s-val { color: #0F172A; font-weight: 800; text-align: right; }
+  .s-val.bad { color: var(--red-dark); }
+  .s-val.good { color: var(--teal-dark); }
+
+  .summary-conclusion {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1.5px dashed #CBD5E1;
+    font-size: 15px;
+    font-weight: 800;
+    text-align: center;
+  }
+  .summary-conclusion.is-o { color: var(--teal-dark); }
+  .summary-conclusion.is-x { color: var(--red-dark); }
+
+  /* Footer Navigation */
+  .nav-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid #E2E8F0;
+  }
+  .nav-btn {
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 14.5px;
+    font-weight: 700;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .nav-btn:hover:not(:disabled) {
+    background: #F1F5F9;
+    color: #0F172A;
+  }
+  .nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .nav-btn.primary {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #FFFFFF;
+    flex: 1;
+    max-width: 240px;
+  }
+  .nav-btn.primary:hover { background: #1E4E8C; }
+
+  .law-note {
+    font-size: 12px;
+    color: #64748B;
+    text-align: center;
+    background: #F8FAFC;
+    padding: 10px 16px;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  @media (max-width: 560px) {
+    .stage { padding: 20px 16px 18px; }
+    .question { font-size: 21px; }
+    .res-headline { font-size: 23px; }
+    .choices { grid-template-columns: 1fr; }
+    .choice { flex-direction: row; justify-content: flex-start; text-align: left; padding: 14px 16px; gap: 14px; }
+    .choice .ox { width: 44px; height: 44px; font-size: 24px; margin-bottom: 0; flex-shrink: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">외국인환자 유치대상 여부 판별기</div>
+      <div class="topbar-sub">클릭하면 스크롤 없이 바로 결과가 나옵니다</div>
+    </div>
+    <button class="top-reset" id="topResetBtn" type="button">↻ 처음부터</button>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="stage" id="stage"></div>
+
+  <div class="law-note">
+    근거: 의료해외진출법 제2조 제2호 · 시행규칙 제2조 (SOFA 등 특수 신분은 유권해석 확인 권장)
+  </div>
+</div>
+
+<script>
+  const STEPS = {
+    nhis: {
+      badge: "1 / 5 · 우선 확인",
+      progress: 20,
+      q: "건강보험이 있나요?",
+      hint: "국민건강보험 가입자·피부양자라면 <strong>의료사증이 있어도 즉시 유치대상 아님(X)</strong>입니다.",
+      options: [
+        {
+          ox: "O", oxClass: "red",
+          label: "건보 있음 (O)",
+          sub: "가입자 · 피부양자",
+          summaryKey: "건강보험",
+          summaryVal: "있음 (가입자·피부양자)",
+          tone: "bad",
+          result: {
+            eligible: "X",
+            headline: "유치 대상자 아님",
+            conclusion: "→ 건보가 있으므로 유치 대상자가 아닙니다.",
+            reason: "의료해외진출법 제2조 제2호에 따라 국민건강보험 가입자·피부양자는 무조건 제외됩니다."
+          }
+        },
+        {
+          ox: "X", oxClass: "green",
+          label: "건보 없음 (X)",
+          sub: "건강보험 미가입",
+          summaryKey: "건강보험",
+          summaryVal: "없음 (미가입)",
+          tone: "good",
+          next: "visa"
+        }
+      ]
+    },
+    visa: {
+      badge: "2 / 5 · 의료사증(비자)",
+      progress: 40,
+      q: "의료사증(치료 목적 비자)이 있나요?",
+      hint: "유치의료기관·유치업자 초청으로 발급받은 단기(C-3-3) 또는 장기(G-1-10) 비자 여부입니다.",
+      options: [
+        {
+          ox: "O", oxClass: "green",
+          label: "의료사증 있음 (O)",
+          sub: "C-3-3 (90일↓) · G-1-10 (91일↑)",
+          summaryKey: "의료사증(비자)",
+          summaryVal: "있음 (C-3-3 · G-1-10)",
+          tone: "good",
+          result: {
+            eligible: "O",
+            headline: "유치 대상자입니다",
+            conclusion: "→ 건보가 없고 의료사증이 있으므로 유치 대상자입니다.",
+            reason: "단기 C-3-3 및 장기 G-1-10 의료사증 소지자는 유치 대상입니다. (G-1-10은 ARC가 있어도 G-1 예외 인정)"
+          }
+        },
+        {
+          ox: "X", oxClass: "blue",
+          label: "의료사증 없음 (X)",
+          sub: "일반 관광·유학·기타 비자",
+          summaryKey: "의료사증(비자)",
+          summaryVal: "없음",
+          tone: "",
+          next: "nat"
+        }
+      ]
+    },
+    nat: {
+      badge: "3 / 5 · 국적",
+      progress: 60,
+      q: "국적이 어디에 해당하나요?",
+      hint: "외국 국적 취득 동포(시민권자)와 한국 국적 유지 동포(영주권자·재외국민)를 구분합니다.",
+      options: [
+        {
+          ox: "외", oxClass: "blue",
+          label: "외국인 · 동포",
+          sub: "외국 시민권자 포함",
+          summaryKey: "국적",
+          summaryVal: "외국인 · 동포(시민권자)",
+          tone: "",
+          next: "res"
+        },
+        {
+          ox: "한", oxClass: "red",
+          label: "한국 국적",
+          sub: "재외국민 (해외 영주권)",
+          summaryKey: "국적",
+          summaryVal: "한국 국적 (재외국민·영주권)",
+          tone: "bad",
+          result: {
+            eligible: "X",
+            headline: "유치 대상자 아님",
+            conclusion: "→ 한국 국적자(재외국민)이므로 유치 대상자가 아닙니다.",
+            reason: "영주권이 있어도 한국 국적을 유지하면 법상 '외국인'이 아니어서 제외됩니다."
+          }
+        }
+      ]
+    },
+    res: {
+      badge: "4 / 5 · 거주지",
+      progress: 80,
+      q: "현재 어디에 거주하나요?",
+      hint: "해외 거주 상태에서 진료받으러 오는지, 국내에 체류·거주 중인지 선택해 주세요.",
+      options: [
+        {
+          ox: "O", oxClass: "green",
+          label: "해외 거주",
+          sub: "해외에서 방한",
+          summaryKey: "거주지",
+          summaryVal: "해외 거주",
+          tone: "good",
+          result: {
+            eligible: "O",
+            headline: "유치 대상자입니다",
+            conclusion: "→ 건보가 없는 국외 거주 외국인이므로 유치 대상자입니다.",
+            reason: "건강보험 미가입 상태의 국외(해외) 거주 외국인은 외국인환자 유치 대상입니다."
+          }
+        },
+        {
+          ox: "내", oxClass: "blue",
+          label: "국내 거주",
+          sub: "한국 내 체류·거주 중",
+          summaryKey: "거주지",
+          summaryVal: "국내 거주",
+          tone: "",
+          next: "arc"
+        }
+      ]
+    },
+    arc: {
+      badge: "5 / 5 · 외국인등록·거소신고 (ARC)",
+      progress: 96,
+      q: "ARC(외국인등록) 또는 거소신고를 했나요?",
+      hint: "91일 이상 체류 시 발급하는 외국인등록증(ARC)이나 시민권자 국내거소신고(거소증) 여부입니다.",
+      options: [
+        {
+          ox: "O", oxClass: "red",
+          label: "등록 · 신고 완료 (O)",
+          sub: "G-1 외 ARC · 거소증 있음",
+          summaryKey: "ARC · 거소신고",
+          summaryVal: "등록 완료 (O)",
+          tone: "bad",
+          result: {
+            eligible: "X",
+            headline: "유치 대상자 아님",
+            conclusion: "→ ARC 또는 국내거소신고를 완료했으므로 유치 대상자가 아닙니다.",
+            reason: "시행규칙 제2조에 따라 외국인등록(G-1 제외) 또는 국내거소신고를 한 국내 거주 외국인은 제외됩니다."
+          }
+        },
+        {
+          ox: "X", oxClass: "green",
+          label: "미등록 · 미신고 (X)",
+          sub: "ARC · 거소증 없음",
+          summaryKey: "ARC · 거소신고",
+          summaryVal: "미등록 · 미신고 (X)",
+          tone: "good",
+          result: {
+            eligible: "O",
+            headline: "유치 대상자입니다",
+            conclusion: "→ 건보가 없고 ARC/거소신고도 하지 않아 유치 대상자입니다.",
+            reason: "국내 체류 중이더라도 외국인등록·국내거소신고를 하지 않았고 건보 미가입이면 유치 대상입니다."
+          }
+        },
+        {
+          ox: "G1", oxClass: "green",
+          secondary: true,
+          label: "ARC 있음 · G-1 비자 (예외)",
+          sub: "기타(G-1) 체류자격은 드문 예외로 유치 대상(O)",
+          summaryKey: "ARC · 거소신고",
+          summaryVal: "있음 (단, G-1 비자 예외)",
+          tone: "good",
+          result: {
+            eligible: "O",
+            headline: "유치 대상자입니다 (G-1 예외)",
+            conclusion: "→ ARC는 있으나 G-1 예외 규정에 따라 유치 대상자입니다.",
+            reason: "시행규칙 제2조 제1호 단서에 따라 기타(G-1) 체류자격 소지자는 외국인등록을 했더라도 유치 대상입니다."
+          }
+        }
+      ]
+    }
+  };
+
+  let history = []; // [{ stepId, summaryKey, summaryVal, tone }]
+  let currentStepId = "nhis";
+  let currentResult = null;
+
+  const stage = document.getElementById("stage");
+  const progressFill = document.getElementById("progressFill");
+
+  function render() {
+    progressFill.className = "progress-fill";
+    if (currentResult) {
+      progressFill.classList.add(currentResult.eligible === "O" ? "done-o" : "done-x");
+      renderResult();
+    } else {
+      progressFill.style.width = STEPS[currentStepId].progress + "%";
+      renderQuestion();
+    }
+  }
+
+  function renderQuestion() {
+    const step = STEPS[currentStepId];
+    const trailHtml = history.length
+      ? history.map((h) => `<span class="trail-chip">${h.summaryKey}: ${h.summaryVal}</span>`).join('<span class="trail-arrow">›</span>')
+      : '<span style="font-size:13px;color:#94A3B8;font-weight:600;">순서대로 선택하면 결과가 바로 표시됩니다</span>';
+
+    const choicesHtml = step.options.map((opt, idx) => `
+      <button class="choice${opt.secondary ? " choice-secondary" : ""}" type="button" data-opt-idx="${idx}">
+        <div class="ox ${opt.oxClass}">${opt.ox}</div>
+        <div>
+          <div class="label">${opt.label}</div>
+          <div class="sub">${opt.sub}</div>
+        </div>
+      </button>
+    `).join("");
+
+    stage.innerHTML = `
+      <div>
+        <div class="trail">${trailHtml}</div>
+        <div class="step-badge">${step.badge}</div>
+        <div class="question">${step.q}</div>
+        <div class="hint">${step.hint}</div>
+        <div class="choices">${choicesHtml}</div>
+      </div>
+      <div class="nav-row">
+        <button class="nav-btn" type="button" id="backBtn" ${history.length === 0 ? "disabled" : ""}>← 이전</button>
+        <span style="font-size:13px;color:#64748B;font-weight:600;">항목을 누르면 다음 단계 또는 결과로 이동</span>
+      </div>
+    `;
+
+    stage.querySelectorAll(".choice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const opt = step.options[Number(btn.dataset.optIdx)];
+        history.push({
+          stepId: currentStepId,
+          summaryKey: opt.summaryKey,
+          summaryVal: opt.summaryVal,
+          tone: opt.tone
+        });
+        if (opt.result) {
+          currentResult = opt.result;
+        } else {
+          currentStepId = opt.next;
+        }
+        render();
+      });
+    });
+
+    const backBtn = document.getElementById("backBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", goBack);
+    }
+  }
+
+  function renderResult() {
+    const isO = currentResult.eligible === "O";
+    const itemsHtml = history.map((h, i) => `
+      <li>
+        <span class="s-key">${i + 1}. ${h.summaryKey}</span>
+        <span class="s-val ${h.tone}">${h.summaryVal}</span>
+      </li>
+    `).join("");
+
+    stage.innerHTML = `
+      <div>
+        <div class="result-hero ${isO ? "is-o" : "is-x"}">
+          <div class="res-circle">${currentResult.eligible}</div>
+          <div class="res-headline">${currentResult.headline}</div>
+          <div class="res-reason">${currentResult.reason}</div>
+        </div>
+
+        <div class="summary-box">
+          <div class="summary-head">내가 선택한 항목 정리</div>
+          <ul class="summary-list">${itemsHtml}</ul>
+          <div class="summary-conclusion ${isO ? "is-o" : "is-x"}">${currentResult.conclusion}</div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button class="nav-btn" type="button" id="backBtn">← 이전 단계</button>
+        <button class="nav-btn primary" type="button" id="retryBtn">↻ 다시 판별하기</button>
+      </div>
+    `;
+
+    document.getElementById("backBtn").addEventListener("click", goBack);
+    document.getElementById("retryBtn").addEventListener("click", resetAll);
+  }
+
+  function goBack() {
+    if (history.length === 0) return;
+    const last = history.pop();
+    currentStepId = last.stepId;
+    currentResult = null;
+    render();
+  }
+
+  function resetAll() {
+    history = [];
+    currentStepId = "nhis";
+    currentResult = null;
+    render();
+  }
+
+  document.getElementById("topResetBtn").addEventListener("click", resetAll);
+  render();
+</script>
+</body>
+</html>
